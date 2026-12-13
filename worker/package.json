@@ -1,0 +1,16 @@
+{
+  "name": "mfrrca-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "mfrrca.com 的验证码 / 下载校验 / 通知接口（Cloudflare Workers + Resend）",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "check": "node --check src/index.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

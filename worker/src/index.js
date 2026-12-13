@@ -1,0 +1,379 @@
+/**
+ * mfrrca-api —— mfrrca.com 的邮件能力与下载校验（Cloudflare Workers）
+ *
+ * 端点
+ *   GET  /health
+ *   POST /v1/code            发送 6 位验证码（Resend）
+ *   POST /v1/verify          校验验证码，换一张下载用的短期令牌
+ *   GET  /v1/dl/:slug?token= 校验令牌后 302 到真实发布页（GitHub / Modrinth）
+ *   POST /v1/notify          内部通知（需要 X-Notify-Token）
+ *
+ * 绑定
+ *   KV   CODES
+ *   secrets: RESEND_API_KEY / TOKEN_SECRET / NOTIFY_TOKEN
+ *   vars:    FROM_EMAIL / FROM_NAME / ADMIN_EMAIL / ALLOWED_ORIGINS / CATALOG_URL
+ */
+
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
+
+/* ---------- 小工具 ---------- */
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function b64url(bytes) {
+  let s = "";
+  const a = new Uint8Array(bytes);
+  for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function unb64url(str) {
+  const s = String(str).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+}
+
+async function hmac(secret, msg) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  return new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
+}
+
+async function sha256Hex(msg) {
+  const d = await crypto.subtle.digest("SHA-256", enc.encode(msg));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** 定长比较，避免按字节提前返回 */
+function same(a, b) {
+  const x = String(a || "");
+  const y = String(b || "");
+  if (x.length !== y.length) return false;
+  let r = 0;
+  for (let i = 0; i < x.length; i++) r |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return r === 0;
+}
+
+function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...JSON_HEADERS, ...extra },
+  });
+}
+
+function bad(message, status = 400, code = "bad_request") {
+  return json({ ok: false, code, message }, status);
+}
+
+function corsHeaders(env, request) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = String(env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const h = {
+    "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-headers": "content-type,x-notify-token",
+    "access-control-max-age": "86400",
+    vary: "Origin",
+  };
+  if (origin && (allowed.includes(origin) || allowed.includes("*"))) {
+    h["access-control-allow-origin"] = origin;
+  }
+  return h;
+}
+
+/* ---------- 邮箱与验证码 ---------- */
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function normalizeEmail(v) {
+  const e = String(v || "").trim().toLowerCase();
+  if (!EMAIL_RE.test(e) || e.length > 254) return null;
+  return e;
+}
+
+function randomCode() {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
+  return String(n).padStart(6, "0");
+}
+
+async function codeKey(env, email, purpose) {
+  return `code:${purpose}:${await sha256Hex(email.toLowerCase())}`;
+}
+
+async function sendMail(env, { to, subject, text, html, replyTo }) {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${env.RESEND_API_KEY}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      from: `${env.FROM_NAME || "mfrrca"} <${env.FROM_EMAIL}>`,
+      to: Array.isArray(to) ? to : [to],
+      subject,
+      text,
+      html,
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
+  });
+  const body = await res.text();
+  if (!res.ok) {
+    console.error("resend failed", res.status, body.slice(0, 400));
+    throw new Error("mail_provider_failed");
+  }
+  try {
+    return JSON.parse(body).id;
+  } catch {
+    return null;
+  }
+}
+
+function codeMail({ code, minutes, purpose }) {
+  const label =
+    purpose === "download" ? "下载校验" : purpose === "notify" ? "订阅确认" : "身份校验";
+  const text =
+    `你正在 mfrrca.com 进行${label}。\n\n验证码：${code}\n\n${minutes} 分钟内有效，只能使用一次。\n` +
+    `如果不是你本人操作，忽略这封邮件即可。`;
+  const html = `<div style="font:16px/1.75 system-ui,-apple-system,'Segoe UI','Microsoft YaHei',sans-serif;color:#16171a;max-width:520px">
+  <p style="margin:0 0 18px;color:#7d7a72;font-size:12px;letter-spacing:.14em;text-transform:uppercase">mfrrca · ${label}</p>
+  <p style="margin:0 0 14px">你正在 mfrrca.com 进行${label}，验证码：</p>
+  <p style="margin:0 0 18px;font:600 30px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.22em">${code}</p>
+  <p style="margin:0 0 8px">${minutes} 分钟内有效，只能使用一次。</p>
+  <p style="margin:0;color:#7d7a72;font-size:13px">如果不是你本人操作，忽略这封邮件即可。</p>
+</div>`;
+  return { subject: `mfrrca.com ${label}验证码：${code}`, text, html };
+}
+
+/* ---------- 令牌 ---------- */
+
+async function signToken(env, payload) {
+  const body = b64url(enc.encode(JSON.stringify(payload)));
+  const sig = b64url(await hmac(env.TOKEN_SECRET, body));
+  return `${body}.${sig}`;
+}
+
+async function readToken(env, token) {
+  const [body, sig] = String(token || "").split(".");
+  if (!body || !sig) return null;
+  const expect = b64url(await hmac(env.TOKEN_SECRET, body));
+  if (!same(sig, expect)) return null;
+  let p;
+  try {
+    p = JSON.parse(dec.decode(unb64url(body)));
+  } catch {
+    return null;
+  }
+  if (!p || typeof p.exp !== "number" || p.exp < Math.floor(Date.now() / 1000)) return null;
+  return p;
+}
+
+/* ---------- 目录（唯一的产物来源） ---------- */
+
+let catalogCache = { at: 0, map: null };
+
+async function catalog(env) {
+  const now = Date.now();
+  if (catalogCache.map && now - catalogCache.at < 5 * 60 * 1000) return catalogCache.map;
+  const url = env.CATALOG_URL || "https://mfrrca.com/catalog.json";
+  const res = await fetch(url, { cf: { cacheTtl: 300, cacheEverything: true } });
+  if (!res.ok) throw new Error("catalog_unavailable");
+  const data = await res.json();
+  const map = new Map();
+  for (const it of data.items || []) {
+    if (it && it.slug && it.url) map.set(it.slug, it);
+  }
+  catalogCache = { at: now, map };
+  return map;
+}
+
+/* ---------- 限流 ---------- */
+
+async function bump(env, key, ttl) {
+  const cur = Number((await env.CODES.get(key)) || 0) + 1;
+  await env.CODES.put(key, String(cur), { expirationTtl: ttl });
+  return cur;
+}
+
+async function allow(env, email, ip) {
+  const eKey = `rl:send:${await sha256Hex(email)}`;
+  const last = Number((await env.CODES.get(eKey)) || 0);
+  const now = Math.floor(Date.now() / 1000);
+  if (last && now - last < 60) return { ok: false, retry: 60 - (now - last), why: "cooldown" };
+
+  const dayKey = `rl:day:${await sha256Hex(email)}`;
+  const day = Number((await env.CODES.get(dayKey)) || 0);
+  if (day >= 10) return { ok: false, retry: 3600, why: "email_daily" };
+
+  const ipKey = `rl:ip:${await sha256Hex(ip || "unknown")}`;
+  const ipCount = Number((await env.CODES.get(ipKey)) || 0);
+  if (ipCount >= 20) return { ok: false, retry: 3600, why: "ip_hourly" };
+
+  await env.CODES.put(eKey, String(now), { expirationTtl: 120 });
+  await bump(env, dayKey, 86400);
+  await bump(env, ipKey, 3600);
+  return { ok: true };
+}
+
+/* ---------- 路由 ---------- */
+
+async function handleCode(env, request) {
+  const body = await request.json().catch(() => null);
+  const email = normalizeEmail(body?.email);
+  const purpose = String(body?.purpose || "download");
+  if (!email) return bad("邮箱格式不对", 422, "invalid_email");
+  if (!["download", "notify", "login"].includes(purpose)) return bad("purpose 不合法", 422);
+
+  const ip =
+    request.headers.get("CF-Connecting-IP") || request.headers.get("x-forwarded-for") || "";
+  const gate = await allow(env, email, ip);
+  if (!gate.ok) {
+    return json(
+      { ok: false, code: gate.why, message: "请求太频繁，稍后再试" },
+      429,
+      { "retry-after": String(gate.retry) }
+    );
+  }
+
+  const code = randomCode();
+  const minutes = 10;
+  const key = await codeKey(env, email, purpose);
+  const hashed = b64url(await hmac(env.TOKEN_SECRET, `${email}:${purpose}:${code}`));
+  await env.CODES.put(
+    key,
+    JSON.stringify({ h: hashed, tries: 0, exp: Date.now() + minutes * 60000 }),
+    { expirationTtl: minutes * 60 + 60 }
+  );
+
+  const mail = codeMail({ code, minutes, purpose });
+  await sendMail(env, { to: email, ...mail, replyTo: env.ADMIN_EMAIL });
+
+  return json({ ok: true, minutes, message: "验证码已发出" }, 202);
+}
+
+async function handleVerify(env, request) {
+  const body = await request.json().catch(() => null);
+  const email = normalizeEmail(body?.email);
+  const purpose = String(body?.purpose || "download");
+  const code = String(body?.code || "").replace(/\D/g, "");
+  if (!email) return bad("邮箱格式不对", 422, "invalid_email");
+  if (code.length !== 6) return bad("验证码是 6 位数字", 422, "invalid_code");
+
+  const key = await codeKey(env, email, purpose);
+  const raw = await env.CODES.get(key);
+  if (!raw) return bad("验证码已过期，请重新获取", 410, "code_expired");
+
+  let rec;
+  try {
+    rec = JSON.parse(raw);
+  } catch {
+    return bad("验证码状态异常", 500, "state");
+  }
+  if (!rec || rec.exp < Date.now()) return bad("验证码已过期，请重新获取", 410, "code_expired");
+  if (Number(rec.tries) >= 5) {
+    await env.CODES.delete(key);
+    return bad("尝试次数过多，请重新获取", 429, "too_many_tries");
+  }
+
+  const expect = b64url(await hmac(env.TOKEN_SECRET, `${email}:${purpose}:${code}`));
+  if (!same(expect, rec.h)) {
+    rec.tries = Number(rec.tries) + 1;
+    await env.CODES.put(key, JSON.stringify(rec), {
+      expirationTtl: Math.max(60, Math.floor((rec.exp - Date.now()) / 1000)),
+    });
+    return bad("验证码不对", 401, "code_mismatch");
+  }
+
+  await env.CODES.delete(key);
+  const exp = Math.floor(Date.now() / 1000) + 30 * 60;
+  const token = await signToken(env, {
+    scope: purpose,
+    exp,
+    sub: await sha256Hex(email),
+  });
+  return json({ ok: true, token, exp, expiresIn: 1800 });
+}
+
+async function handleDownload(env, request, url) {
+  const slug = decodeURIComponent(url.pathname.replace(/^\/v1\/dl\//, ""));
+  const token = url.searchParams.get("token") || "";
+  const payload = await readToken(env, token);
+  if (!payload) return bad("令牌无效或已过期，请重新验证", 401, "token");
+  if (payload.scope !== "download") return bad("令牌用途不对", 403, "scope");
+
+  const map = await catalog(env);
+  const item = map.get(slug);
+  if (!item) return bad("没有这个文件", 404, "not_found");
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      location: item.url,
+      "cache-control": "no-store",
+      "x-mfrrca-file": item.file || slug,
+    },
+  });
+}
+
+async function handleNotify(env, request) {
+  const given = request.headers.get("x-notify-token") || "";
+  if (!env.NOTIFY_TOKEN || !same(given, env.NOTIFY_TOKEN)) {
+    return bad("未授权", 401, "unauthorized");
+  }
+  const body = await request.json().catch(() => null);
+  const subject = String(body?.subject || "").slice(0, 180).trim();
+  const text = String(body?.text || "").slice(0, 4000).trim();
+  if (!subject || !text) return bad("subject 和 text 都要有", 422);
+
+  const id = await sendMail(env, {
+    to: env.ADMIN_EMAIL,
+    subject: `[mfrrca] ${subject}`,
+    text,
+    html: `<div style="font:15px/1.7 system-ui,sans-serif;white-space:pre-wrap;color:#16171a">${text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")}</div>`,
+    replyTo: env.ADMIN_EMAIL,
+  });
+  return json({ ok: true, id });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const cors = corsHeaders(env, request);
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: cors });
+    }
+
+    try {
+      let res;
+      if (url.pathname === "/health") {
+        res = json({ ok: true, service: "mfrrca-api", ts: new Date().toISOString() });
+      } else if (url.pathname === "/v1/code" && request.method === "POST") {
+        res = await handleCode(env, request);
+      } else if (url.pathname === "/v1/verify" && request.method === "POST") {
+        res = await handleVerify(env, request);
+      } else if (url.pathname.startsWith("/v1/dl/") && request.method === "GET") {
+        res = await handleDownload(env, request, url);
+      } else if (url.pathname === "/v1/notify" && request.method === "POST") {
+        res = await handleNotify(env, request);
+      } else {
+        res = bad("没有这个端点", 404, "not_found");
+      }
+      for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+      return res;
+    } catch (err) {
+      console.error("unhandled", err?.stack || String(err));
+      const res = bad("服务暂时不可用", 500, "internal");
+      for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+      return res;
+    }
+  },
+};
