@@ -1,4 +1,4 @@
-name = "mfrrca-api"
+﻿name = "mfrrca-api"
 main = "src/index.js"
 compatibility_date = "2026-12-13"
 workers_dev = true
@@ -12,6 +12,10 @@ CATALOG_URL = "https://www.mfrrca.com/catalog.json"
 # 全站每天最多发多少封验证码（含所有用户）。超过就整站停发，
 # 保证不会把 Resend 的 100 封/天免费额度烧光，也把 KV 写入压在免费额度内。
 DAILY_SEND_CAP = "80"
+# 下载口行为：auto = 小文件代理、大文件 302；redirect = 一律 302；stream = 一律代理
+DL_MODE = "auto"
+# auto 模式下的代理上限（MB）。超过就走 302，别让 Worker 扛大文件。
+DL_STREAM_MAX_MB = "20"
 
 [[kv_namespaces]]
 binding = "CODES"

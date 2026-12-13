@@ -185,3 +185,53 @@ Pages 只留站点。之后 LFS 的 1GB/月带宽再也不是瓶颈。
 | Class B（读） | 1000 万次/月 |
 
 超出按 $0.015/GB/月 计。151MB 的包放 60 多个才占满 10GB。
+
+## 域名路由 Release（不用 R2、不用信用卡）
+
+只想让下载走 `dl.mfrrca.com`、背后仍从 GitHub Release 出货，用这条路：
+
+```
+dl.mfrrca.com/<slug>  →  Worker  →  GitHub Release 资产
+                                    ├─ 小文件（≤20MB）：Worker 代理，地址栏不变
+                                    └─ 大文件：302，浏览器直连 GitHub CDN
+```
+
+两种模式的实际差别：
+
+| | 302（默认给大文件） | 代理（默认给小文件） |
+|---|---|---|
+| 地址栏 | 跳到 `github.com/...` | 一直是 `dl.mfrrca.com` |
+| 带宽 | 走 GitHub，不经过 Worker | 经过 Worker（免费计划不限流量，但多一跳） |
+| 文件名 | GitHub 资产名 | 我们的 `content-disposition` |
+| 断点续传 | GitHub 支持 | GitHub 支持，Worker 透传 `Range` |
+
+### 五分钟版（dashboard，不用装任何东西）
+
+1. Workers & Pages → Create → Worker，把 `dl-only.js` 整个粘进编辑器，Deploy。
+2. 这个 Worker → Settings → Variables：`DL_STREAM_MAX_MB = 20`、`CATALOG_URL = https://www.mfrrca.com/catalog.json`。
+3. Triggers → Custom Domains → Add → `dl.mfrrca.com`（自动建 DNS，橙云开）。
+4. 站点 `config.py`：`RELAY_BASE = "https://dl.mfrrca.com"` → `python build.py && python deploy.py`。
+
+### 命令行版（修好 npm 之后）
+
+```powershell
+# wrangler.toml 里取消注释 routes，只留 dl.mfrrca.com 那一条
+npx wrangler deploy
+```
+
+### 验证
+
+```powershell
+curl -I https://dl.mfrrca.com/stellex-stellex-loader-installer
+# 小文件：200 + content-disposition + x-mfrrca-source: release-proxy
+
+curl -I https://dl.mfrrca.com/stellex-stellex-loader-1-0-0-server
+# 大文件：302 + location: https://github.com/... + x-mfrrca-source: release-redirect
+
+curl -r 0-1023 -o NUL -w "%{http_code} %{size_download}\n" https://dl.mfrrca.com/stellex-stellex-loader-installer
+# 206 1024 → Range 透传正常
+```
+
+### 不想要代理、全部 302
+
+`DL_MODE = "redirect"`。这样 Worker 只回一行 302，几乎零成本，但地址栏会显示 github.com。

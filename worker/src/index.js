@@ -337,10 +337,57 @@ function guessType(filename) {
   return "application/octet-stream";
 }
 
+/** "151 MB" / "75 KB" → 字节数；解析不出来就当超大处理。 */
+function parseSize(size) {
+  const m = String(size || "").match(/([\d.]+)\s*(B|KB|MB|GB)/i);
+  if (!m) return Infinity;
+  const n = parseFloat(m[1]);
+  const unit = m[2].toUpperCase();
+  const mul = unit === "GB" ? 1024 ** 3 : unit === "MB" ? 1024 ** 2 : unit === "KB" ? 1024 : 1;
+  return Math.round(n * mul);
+}
+
+/**
+ * 没有 R2 时把下载接到我们的域名上：
+ *   redirect —— 302 到 Release 资产，浏览器自己从 GitHub CDN 拉（不占 Worker 带宽）
+ *   stream   —— Worker 代理一遍，地址栏始终是 dl.mfrrca.com（大文件不推荐）
+ * auto 模式下按体积决定：小文件代理（保住自有域名和文件名），大文件 302（省带宽）。
+ */
+async function proxyRelease(request, item, filename) {
+  const headers = new Headers();
+  const range = request.headers.get("range");
+  if (range) headers.set("range", range);
+
+  const upstream = await fetch(item.url, {
+    method: request.method === "HEAD" ? "HEAD" : "GET",
+    headers,
+    redirect: "follow",
+  });
+
+  const out = new Headers();
+  for (const h of [
+    "content-type",
+    "content-length",
+    "content-range",
+    "accept-ranges",
+    "etag",
+    "last-modified",
+  ]) {
+    const v = upstream.headers.get(h);
+    if (v) out.set(h, v);
+  }
+  out.set("content-disposition", `attachment; filename="${filename.replace(/["\\]/g, "")}"`);
+  out.set("cache-control", "public, max-age=86400");
+  out.set("x-mfrrca-source", "release-proxy");
+  return new Response(request.method === "HEAD" ? null : upstream.body, {
+    status: upstream.status,
+    headers: out,
+  });
+}
+
 /**
  * 有 R2 就从 R2 流出去（出口免费、支持 Range 断点续传），
- * 没有就退回 302 到原始发布页，跟今天的行为一致。
- * env.BUCKET 是 R2 绑定；没绑定时自然走 302。
+ * 没有就按 DL_MODE 走 Release（302 或代理），跟今天的行为一致。
  */
 async function serveItem(env, request, item, slug) {
   const key = item.r2;
@@ -371,12 +418,27 @@ async function serveItem(env, request, item, slug) {
     return new Response(request.method === "HEAD" ? null : obj.body, { status, headers });
   }
 
+  const mode = (env.DL_MODE || "auto").toLowerCase();
+  const maxMb = Number(env.DL_STREAM_MAX_MB || 20);
+  const bytes = parseSize(item.size);
+  const streamIt =
+    mode === "stream" || (mode === "auto" && bytes <= maxMb * 1024 * 1024);
+
+  if (streamIt) {
+    try {
+      return await proxyRelease(request, item, filename);
+    } catch (err) {
+      console.warn("proxy failed, fallback to redirect", String(err));
+    }
+  }
+
   return new Response(null, {
     status: 302,
     headers: {
       location: item.url,
       "cache-control": "no-store",
       "x-mfrrca-file": filename,
+      "x-mfrrca-source": "release-redirect",
     },
   });
 }
