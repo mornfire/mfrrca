@@ -531,6 +531,17 @@ async function serveItem(env, request, item, slug) {
   const key = item.r2;
   const filename = item.file || `${slug}.bin`;
 
+  // 境外访客直连 GitHub Release（Fastly 更快），境内继续走 Worker 代理。
+  if (item.mirror) {
+    const cc = (request.cf && request.cf.country) || "CN";
+    if (cc !== "CN" && cc !== "HK" && cc !== "MO" && cc !== "TW") {
+      return new Response(null, {
+        status: 302,
+        headers: { location: item.mirror, "cache-control": "no-store", "x-mfrrca-source": "release-mirror" },
+      });
+    }
+  }
+
   if (item.storage === "kv") {
     return serveKvFile(env, request, item, slug, filename);
   }

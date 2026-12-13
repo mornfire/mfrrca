@@ -25,7 +25,8 @@
       "page": "https://github.com/mornfire/ymondf",
       "updated": "2026-12-13",
       "desc": "叙事冒险模组，拿来试玩法和技术栈。0.4.1 是当前版本。",
-      "note": "NeoForge 21.1.x，直接从这里下，不经过第三方。"
+      "note": "NeoForge 21.1.x，直接从这里下，不经过第三方。",
+      "mirror": "https://github.com/mornfire/ymondf/releases/download/v0.4.1/ymondf-0.4.1.jar"
     },
     {
       "slug": "gmld-gmld-1-0-0",
