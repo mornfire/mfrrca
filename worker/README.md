@@ -89,3 +89,99 @@ location.href = `https://api.mfrrca.com/v1/dl/${slug}?token=${encodeURIComponent
 ## 许可
 
 MIT。
+
+## R2 下载（把大文件从 GitHub 搬到 Cloudflare R2）
+
+核心思路：**桶私有 + Worker 流式输出**，出口流量不花钱，大文件不再吃 GitHub 的 LFS 带宽。
+站点侧只动两个开关：`config.py` 的 `R2_KEYS` 和 `RELAY_BASE`。
+
+### 1. 建桶
+
+Dashboard → R2 → Create bucket，名字 `mfrrca-dl`，Location 选 Automatic。
+
+### 2. 传对象
+
+```powershell
+npx wrangler login
+npx wrangler r2 object put "mfrrca-dl/releases/stellex/1.0.5/stellex-loader-1.0.0-server.zip" `
+  --file "C:\path\stellex-loader-1.0.0-server.zip" `
+  --content-type application/zip `
+  --content-disposition 'attachment; filename="stellex-loader-1.0.0-server.zip"'
+```
+
+- 文件不大（<300MB）也可以直接在 Dashboard 里拖进桶。
+- 批量/大文件建议用 `rclone`（S3 兼容，选 provider Cloudflare，endpoint 用 `<accountid>.r2.cloudflarestorage.com`），支持断点续传。
+- **桶保持私有**，不要开 Public access —— 对外只暴露 `dl.mfrrca.com`。
+
+### 3. 绑 Worker
+
+`wrangler.toml` 里把这三行取消注释：
+
+```toml
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "mfrrca-dl"
+```
+
+再把 routes 换成两个域名（同一个 Worker 按主机名分流）：
+
+```toml
+routes = [
+  { pattern = "api.mfrrca.com", custom_domain = true },
+  { pattern = "dl.mfrrca.com",  custom_domain = true },
+]
+```
+
+然后：
+
+```powershell
+npx wrangler deploy
+```
+
+### 4. 登记到 catalog
+
+`config.py`：
+
+```python
+R2_KEYS = {
+    "stellex-server": "releases/stellex/1.0.5/stellex-loader-1.0.0-server.zip",
+}
+```
+
+```powershell
+python build.py     # catalog.json 里这条会多出 "r2": "releases/..."
+python deploy.py    # 推送站点
+```
+
+Worker 读到 `r2` 字段就从桶里流出去；没登记的文件继续 302 回 GitHub，行为不变。
+
+### 5. 切换流量
+
+`config.py` 里把 `RELAY_BASE = "https://dl.mfrrca.com"` 打开，重新 build + deploy，
+页面上的下载按钮就全部走 Worker。想灰度就先只改一个文件的链接试。
+
+### 6. 验证
+
+```powershell
+curl -I https://dl.mfrrca.com/stellex-server
+# 期望：200、content-length 正确、accept-ranges: bytes、content-disposition: attachment
+
+curl -r 0-1023 -o NUL -w "%{http_code} %{size_download}\n" https://dl.mfrrca.com/stellex-server
+# 期望：206 1024（断点续传可用）
+```
+
+### 7. 收尾
+
+把 GitHub 仓库里那个 151MB 的 LFS 文件删掉（`git lfs rm` + 清历史，或另开仓库只放源码），
+Pages 只留站点。之后 LFS 的 1GB/月带宽再也不是瓶颈。
+
+### 额度
+
+| 项 | 免费额度 |
+|---|---|
+| 存储 | 10 GB |
+| 出口流量（R2 → 用户） | **免费** |
+| Class A（写/列） | 100 万次/月 |
+| Class B（读） | 1000 万次/月 |
+
+超出按 $0.015/GB/月 计。151MB 的包放 60 多个才占满 10GB。

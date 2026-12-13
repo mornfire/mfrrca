@@ -1,4 +1,4 @@
-﻿/**
+/**
  * mfrrca-api —— mfrrca.com 的邮件能力与下载校验（Cloudflare Workers）
  *
  * 端点
@@ -325,15 +325,93 @@ async function handleDownload(env, request, url) {
   const map = await catalog(env);
   const item = map.get(slug);
   if (!item) return bad("没有这个文件", 404, "not_found");
+  return serveItem(env, request, item, slug);
+}
+
+function guessType(filename) {
+  const lower = String(filename).toLowerCase();
+  if (lower.endsWith(".zip")) return "application/zip";
+  if (lower.endsWith(".jar")) return "application/java-archive";
+  if (lower.endsWith(".tar.gz") || lower.endsWith(".tgz")) return "application/gzip";
+  if (lower.endsWith(".json")) return "application/json";
+  return "application/octet-stream";
+}
+
+/**
+ * 有 R2 就从 R2 流出去（出口免费、支持 Range 断点续传），
+ * 没有就退回 302 到原始发布页，跟今天的行为一致。
+ * env.BUCKET 是 R2 绑定；没绑定时自然走 302。
+ */
+async function serveItem(env, request, item, slug) {
+  const key = item.r2;
+  const filename = item.file || `${slug}.bin`;
+
+  if (key && env.BUCKET) {
+    const range = request.headers.get("range");
+    const obj = await env.BUCKET.get(key, range ? { range: request.headers } : undefined);
+    if (!obj) return bad("文件还在上传，稍后再试", 404, "object_missing");
+
+    const headers = {
+      "content-type": guessType(filename),
+      "accept-ranges": "bytes",
+      "cache-control": "public, max-age=31536000, immutable",
+      "content-disposition": `attachment; filename="${filename.replace(/["\\]/g, "")}"`,
+      "x-mfrrca-source": "r2",
+      "x-content-type-options": "nosniff",
+    };
+    let status = 200;
+    if (obj.range && range) {
+      status = 206;
+      headers["content-length"] = String(obj.range.length);
+      headers["content-range"] =
+        `bytes ${obj.range.offset}-${obj.range.offset + obj.range.length - 1}/${obj.size}`;
+    } else {
+      headers["content-length"] = String(obj.size);
+    }
+    return new Response(request.method === "HEAD" ? null : obj.body, { status, headers });
+  }
 
   return new Response(null, {
     status: 302,
     headers: {
       location: item.url,
       "cache-control": "no-store",
-      "x-mfrrca-file": item.file || slug,
+      "x-mfrrca-file": filename,
     },
   });
+}
+
+/**
+ * dl.mfrrca.com 上的公开下载口：/<slug> → R2 对象（或 302 回原地址）。
+ * 站点的 RELAY_BASE 填成 https://dl.mfrrca.com 之后，页面上的按钮就走这里。
+ */
+async function handleDlHost(request, env, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return bad("只支持 GET", 405, "method");
+  }
+  const slug = decodeURIComponent(url.pathname.replace(/^\/+|\/+$/g, ""));
+  if (!slug || slug.includes("/")) return bad("地址不对", 404, "not_found");
+
+  const map = await catalog(env);
+  const item = map.get(slug);
+  if (!item) return bad("没有这个文件", 404, "not_found");
+
+  if (request.method === "HEAD" && item.r2 && env.BUCKET) {
+    const head = await env.BUCKET.head(item.r2);
+    if (!head) return bad("文件还在上传，稍后再试", 404, "object_missing");
+    const filename = item.file || `${slug}.bin`;
+    return new Response(null, {
+      headers: {
+        "content-type": guessType(filename),
+        "content-length": String(head.size),
+        "accept-ranges": "bytes",
+        "cache-control": "public, max-age=31536000, immutable",
+        "content-disposition": `attachment; filename="${filename.replace(/["\\]/g, "")}"`,
+        "x-mfrrca-source": "r2",
+      },
+    });
+  }
+  return serveItem(env, request, item, slug);
 }
 
 async function handleNotify(env, request) {
@@ -368,6 +446,13 @@ export default {
     }
 
     try {
+      // dl.mfrrca.com 走下载口，其余主机名走 API。
+      if (url.hostname.startsWith("dl.")) {
+        const dl = await handleDlHost(request, env, url);
+        for (const [k, v] of Object.entries(cors)) dl.headers.set(k, v);
+        return dl;
+      }
+
       let res;
       if (url.pathname === "/health") {
         res = json({ ok: true, service: "mfrrca-api", ts: new Date().toISOString() });

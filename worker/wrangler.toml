@@ -17,6 +17,18 @@ DAILY_SEND_CAP = "80"
 binding = "CODES"
 id = "REPLACE_WITH_KV_NAMESPACE_ID"
 
+# R2 桶绑定：先建桶、传完文件，再把下面三行取消注释重新 deploy。
+# （桶不存在时 deploy 会直接报错，所以默认注掉）
+# [[r2_buckets]]
+# binding = "BUCKET"
+# bucket_name = "mfrrca-dl"
+
 # 上线后取消注释，把 Worker 挂到 api.mfrrca.com
 # （域名的 DNS 必须在同一个 Cloudflare 账号下）
 # routes = [{ pattern = "api.mfrrca.com", custom_domain = true }]
+#
+# 下载口挂在 dl.mfrrca.com（同一个 Worker，按主机名分流）：
+# routes = [
+#   { pattern = "api.mfrrca.com", custom_domain = true },
+#   { pattern = "dl.mfrrca.com",  custom_domain = true },
+# ]
