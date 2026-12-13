@@ -32,7 +32,7 @@
         <h1 class="hero-title">把文件，<span class="soft">送到你手里。</span></h1>
       </div>
       <div class="hero-side">
-        <p class="hero-sub">加载器、库和模组都在这儿。文件本身躺在 GitHub 与 Modrinth 的发布页，
+        <p class="hero-sub">库、模组都在这儿。文件本身躺在 GitHub 与 Modrinth 的发布页，
         这里只负责把地址整理干净——不收钱，不要账号，也不塞任何东西。</p>
         <div class="hero-actions">
           <a class="btn" href="#download">去下载 <span class="arw">↓</span></a>
@@ -41,7 +41,7 @@
       </div>
     </div>
     <div class="hero-facts">
-      <div class="fact"><div class="fact-num">8<small>个文件</small></div><p class="fact-label">收录 加载器、库、模组</p></div>
+      <div class="fact"><div class="fact-num">4<small>个文件</small></div><p class="fact-label">收录 库、模组</p></div>
       <div class="fact"><div class="fact-num">2<small>处</small></div><p class="fact-label">来源：GitHub、Modrinth</p></div>
       <div class="fact"><div class="fact-num">0<small>元</small></div><p class="fact-label">没有付费项，也没有限速</p></div>
     </div>
@@ -50,7 +50,7 @@
   <section class="section" id="download">
     <div class="wrap">
       <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">下载</h2></div>
-      <p class="sec-lead">现在装在这里的：Stellex、SQDC Lib、Mornfrost Achievements。每条都对应一个真实发布页，没有占位版本。</p>
+      <p class="sec-lead">现在装在这里的：SQDC Lib、Mornfrost Achievements。每条都对应一个真实发布页，没有占位版本。</p>
       <div class="catalog-layout">
         <div class="rail">
           <p class="rail-label">筛选</p>
@@ -58,60 +58,12 @@
             <label class="sr" for="q">搜索文件名或项目</label>
             <input id="q" type="search" inputmode="search" placeholder="搜索…" autocomplete="off">
           </div>
-          <div class="chips" role="group" aria-label="按类型筛选"><button class="chip" type="button" data-kind="all" aria-pressed="true">全部</button><button class="chip" type="button" data-kind="loader" aria-pressed="false">加载器 <span class="chip-n">4</span></button><button class="chip" type="button" data-kind="lib" aria-pressed="false">库 <span class="chip-n">2</span></button><button class="chip" type="button" data-kind="mod" aria-pressed="false">模组 <span class="chip-n">2</span></button></div>
-          <p class="rail-count" id="count" aria-live="polite">8 个文件</p>
+          <div class="chips" role="group" aria-label="按类型筛选"><button class="chip" type="button" data-kind="all" aria-pressed="true">全部</button><button class="chip" type="button" data-kind="lib" aria-pressed="false">库 <span class="chip-n">2</span></button><button class="chip" type="button" data-kind="mod" aria-pressed="false">模组 <span class="chip-n">2</span></button></div>
+          <p class="rail-count" id="count" aria-live="polite">4 个文件</p>
         </div>
         <div class="catalog-list" id="list">
-        <article class="dl-row" data-kind="loader" data-search="stellex 服务端包 stellex-loader-1.0.0-server.zip github 加载器" id="stellex-stellex-loader-1-0-0-server">
-          <div class="dl-num">01</div>
-          <div class="dl-main">
-            <h3 class="dl-title"><span class="proj">Stellex</span><span class="name">服务端包</span><span class="ver">v1.0.5</span></h3>
-            <p class="dl-desc">服务端那一半：调度器、内存治理与观测接口，102 个文件。</p>
-            <p class="dl-note"><code>stellex-loader-1.0.0-server.zip</code></p>
-          </div>
-          <div class="dl-side">
-            <div class="dl-meta"><span class="src">GitHub</span><span>151 MB</span><span>2026-11-22</span></div>
-            <a class="dl-go" href="https://dl.mfrrca.com/stellex-stellex-loader-1-0-0-server" rel="noopener" target="_blank" aria-label="下载 stellex-loader-1.0.0-server.zip">下载 <span class="arw">↓</span></a>
-          </div>
-        </article>
-        <article class="dl-row" data-kind="loader" data-search="stellex 安装器 stellex-loader-installer.jar github 加载器" id="stellex-stellex-loader-installer">
-          <div class="dl-num">02</div>
-          <div class="dl-main">
-            <h3 class="dl-title"><span class="proj">Stellex</span><span class="name">安装器</span><span class="ver">v1.0.5</span></h3>
-            <p class="dl-desc"><code>内置 universal 包，--installServer &lt;目录&gt;</code> 直接装好服务端。</p>
-            <p class="dl-note"><code>stellex-loader-installer.jar</code></p>
-          </div>
-          <div class="dl-side">
-            <div class="dl-meta"><span class="src">GitHub</span><span>9.8 MB</span><span>2026-11-22</span></div>
-            <a class="dl-go" href="https://dl.mfrrca.com/stellex-stellex-loader-installer" rel="noopener" target="_blank" aria-label="下载 stellex-loader-installer.jar">下载 <span class="arw">↓</span></a>
-          </div>
-        </article>
-        <article class="dl-row" data-kind="loader" data-search="stellex 客户端包 stellex-loader-1.0.0-client.zip github 加载器" id="stellex-stellex-loader-1-0-0-client">
-          <div class="dl-num">03</div>
-          <div class="dl-main">
-            <h3 class="dl-title"><span class="proj">Stellex</span><span class="name">客户端包</span><span class="ver">v1.0.5</span></h3>
-            <p class="dl-desc">客户端那一半：渲染剔除与界面侧改动。</p>
-            <p class="dl-note"><code>stellex-loader-1.0.0-client.zip</code></p>
-          </div>
-          <div class="dl-side">
-            <div class="dl-meta"><span class="src">GitHub</span><span>9.7 MB</span><span>2026-11-22</span></div>
-            <a class="dl-go" href="https://dl.mfrrca.com/stellex-stellex-loader-1-0-0-client" rel="noopener" target="_blank" aria-label="下载 stellex-loader-1.0.0-client.zip">下载 <span class="arw">↓</span></a>
-          </div>
-        </article>
-        <article class="dl-row" data-kind="loader" data-search="stellex 下载器 stellex-installer.jar github 加载器" id="stellex-stellex-installer">
-          <div class="dl-num">04</div>
-          <div class="dl-main">
-            <h3 class="dl-title"><span class="proj">Stellex</span><span class="name">下载器</span><span class="ver">v1.0.5</span></h3>
-            <p class="dl-desc"><code>轻量下载器，从仓库拉服务端包再解压，--install &lt;目录&gt;</code>。</p>
-            <p class="dl-note"><code>stellex-installer.jar</code></p>
-          </div>
-          <div class="dl-side">
-            <div class="dl-meta"><span class="src">GitHub</span><span>75 KB</span><span>2026-11-22</span></div>
-            <a class="dl-go" href="https://dl.mfrrca.com/stellex-stellex-installer" rel="noopener" target="_blank" aria-label="下载 stellex-installer.jar">下载 <span class="arw">↓</span></a>
-          </div>
-        </article>
         <article class="dl-row" data-kind="lib" data-search="sqdc lib 库 · 视频模块 sqdclib-3.0.1-video.jar github 库" id="sqdclib-sqdclib-3-0-1-video">
-          <div class="dl-num">05</div>
+          <div class="dl-num">01</div>
           <div class="dl-main">
             <h3 class="dl-title"><span class="proj">SQDC Lib</span><span class="name">库 · 视频模块</span><span class="ver">v3.0.1</span></h3>
             <p class="dl-desc">上面那个库的视频模块，单独发一份；只有带视频的界面才需要。</p>
@@ -123,7 +75,7 @@
           </div>
         </article>
         <article class="dl-row" data-kind="lib" data-search="sqdc lib 库 sqdclib-3.0.1.jar github 库" id="sqdclib-sqdclib-3-0-1">
-          <div class="dl-num">06</div>
+          <div class="dl-num">02</div>
           <div class="dl-main">
             <h3 class="dl-title"><span class="proj">SQDC Lib</span><span class="name">库</span><span class="ver">v3.0.1</span></h3>
             <p class="dl-desc">各模组共用的底层库：注册表辅助、事件封装与数据工具。</p>
@@ -135,7 +87,7 @@
           </div>
         </article>
         <article class="dl-row" data-kind="mod" data-search="mornfrost achievements jar mornfrost_achievements-3.0.0.jar github 模组" id="mornfrost-achievements-mornfrost-achievements-3-0-0">
-          <div class="dl-num">07</div>
+          <div class="dl-num">03</div>
           <div class="dl-main">
             <h3 class="dl-title"><span class="proj">Mornfrost Achievements</span><span class="name">Jar</span><span class="ver">v3.0.0</span></h3>
             <p class="dl-desc">丢进 mods 目录就能用，进度与标题都写在里面。</p>
@@ -147,7 +99,7 @@
           </div>
         </article>
         <article class="dl-row" data-kind="mod" data-search="mornfrost achievements modrinth 页面  modrinth 模组" id="mornfrost-achievements">
-          <div class="dl-num">08</div>
+          <div class="dl-num">04</div>
           <div class="dl-main">
             <h3 class="dl-title"><span class="proj">Mornfrost Achievements</span><span class="name">Modrinth 页面</span></h3>
             <p class="dl-desc">三百多条成就，正经的和不正经的都有。</p>
@@ -197,10 +149,10 @@
           <p>链接失效、版本对不上、或者你在别处看到了同名的包——发邮件到 <a href="mailto:mofi@mfrrca.com">mofi@mfrrca.com</a>，附上文件页地址就行。</p>
         </div>
         <dl class="facts-table">
-          <div><dt>最近刷新</dt><dd>2026-12-13</dd></div>
-          <div><dt>收录</dt><dd>8 个文件 / 2 个模组页</dd></div>
+          <div><dt>最近刷新</dt><dd>2026-12-13T11:49:44Z</dd></div>
+          <div><dt>收录</dt><dd>4 个文件 / 2 个模组页</dd></div>
           <div><dt>来源</dt><dd>GitHub、Modrinth</dd></div>
-          <div><dt>类型</dt><dd>加载器、库、模组</dd></div>
+          <div><dt>类型</dt><dd>库、模组</dd></div>
           <div><dt>仓库</dt><dd><a href="https://github.com/mornfire/mfrrca">mornfire/mfrrca</a></dd></div>
         </dl>
       </div>

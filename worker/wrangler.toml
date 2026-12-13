@@ -1,11 +1,14 @@
-name = "mfrrca-api"
+﻿name = "mfrrca-api"
 main = "src/index.js"
 compatibility_date = "2026-12-13"
 workers_dev = true
 
 # 下载口挂在 dl.mfrrca.com（同一个 Worker，按主机名分流）。
 # api.mfrrca.com 想一起上的话，把下面第二行也加进数组。
-routes = [{ pattern = "dl.mfrrca.com", custom_domain = true }]
+routes = [
+  { pattern = "dl.mfrrca.com",  custom_domain = true },
+  { pattern = "api.mfrrca.com", custom_domain = true },
+]
 
 [vars]
 FROM_EMAIL = "no-reply@mfrrca.com"
