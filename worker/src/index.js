@@ -1,4 +1,4 @@
-/**
+﻿/**
  * mfrrca-api —— mfrrca.com 的邮件能力与下载校验（Cloudflare Workers）
  *
  * 端点
@@ -181,7 +181,7 @@ let catalogCache = { at: 0, map: null };
 async function catalog(env) {
   const now = Date.now();
   if (catalogCache.map && now - catalogCache.at < 5 * 60 * 1000) return catalogCache.map;
-  const url = env.CATALOG_URL || "https://mfrrca.com/catalog.json";
+  const url = env.CATALOG_URL || "https://www.mfrrca.com/catalog.json";
   const res = await fetch(url, { cf: { cacheTtl: 300, cacheEverything: true } });
   if (!res.ok) throw new Error("catalog_unavailable");
   const data = await res.json();

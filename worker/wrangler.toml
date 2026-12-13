@@ -1,4 +1,4 @@
-name = "mfrrca-api"
+﻿name = "mfrrca-api"
 main = "src/index.js"
 compatibility_date = "2026-12-13"
 workers_dev = true
@@ -8,7 +8,7 @@ FROM_EMAIL = "no-reply@mfrrca.com"
 FROM_NAME = "mfrrca"
 ADMIN_EMAIL = "mofi@mfrrca.com"
 ALLOWED_ORIGINS = "https://mfrrca.com,https://www.mfrrca.com,http://localhost:18080"
-CATALOG_URL = "https://mfrrca.com/catalog.json"
+CATALOG_URL = "https://www.mfrrca.com/catalog.json"
 
 [[kv_namespaces]]
 binding = "CODES"
