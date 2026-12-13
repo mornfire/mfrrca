@@ -446,54 +446,87 @@ async function serveKvFile(env, request, item, slug, filename) {
 
   if (request.method === "HEAD") return new Response(null, { status, headers });
 
-  // KV 的 range 选项在生产上不可靠（offset 会被忽略），所以整片读进来再切：
-  // 单片 ≤ 24MiB，Worker 内存放得下，逻辑也简单。
+  // 片内用流读取 + 跳过前缀来对齐偏移（KV 的 range.offset 在生产上会被忽略），
+  // 每次只往客户端推 1MiB，内存和背压都稳。
+  const CAP = 1 << 20;
   let partIndex = 0;
-  let pending = null;
-  let pendingPos = 0;
+  let reader = null;
+  let skipLeft = 0;
+  let partRemain = 0;
   let served = 0;
   const want = end - start + 1;
+
+  async function openPart(i) {
+    const partStart = offsets[i];
+    const partSize = sizes[i] || 0;
+    const from = Math.max(start, partStart) - partStart;
+    const lastByte = Math.min(end, partStart + partSize - 1) - partStart;
+    const stream = await env.FILES.get(`file:${slug}:${i}`, "stream");
+    if (!stream) throw new Error(`missing part ${i}`);
+    reader = stream.getReader();
+    skipLeft = from;
+    partRemain = lastByte - from + 1;
+  }
 
   const stream = new ReadableStream({
     async pull(controller) {
       try {
-        while (served < want) {
-          if (!pending) {
-            if (partIndex >= parts) break;
-            const buf = await env.FILES.get(`file:${slug}:${partIndex}`, "arrayBuffer");
-            if (!buf) throw new Error(`missing part ${partIndex}`);
-            const bytes = new Uint8Array(buf);
-            const partStart = offsets[partIndex];
-            const partEnd = partStart + bytes.length - 1;
-            const from = Math.max(start, partStart) - partStart;
-            const to = Math.min(end, partEnd) - partStart;
-            partIndex++;
-            if (to < from) continue;
-            pending = bytes.subarray(from, to + 1);
-            pendingPos = 0;
+        for (;;) {
+          if (served >= want) {
+            controller.close();
+            return;
           }
-          const chunk = pending.subarray(pendingPos);
-          const take = Math.min(chunk.length, want - served);
-          if (take <= 0) break;
-          controller.enqueue(chunk.subarray(0, take));
+          if (!reader) {
+            if (partIndex >= parts) {
+              controller.close();
+              return;
+            }
+            await openPart(partIndex);
+            if (partRemain <= 0) {
+              partIndex++;
+              reader = null;
+              continue;
+            }
+          }
+          const { done, value } = await reader.read();
+          if (done) {
+            reader = null;
+            partIndex++;
+            continue;
+          }
+          let off = 0;
+          let len = value.byteLength;
+          if (skipLeft > 0) {
+            const s = Math.min(skipLeft, len);
+            skipLeft -= s;
+            off += s;
+            len -= s;
+            if (len === 0) continue;
+          }
+          const take = Math.min(len, partRemain, want - served, CAP);
+          if (take <= 0) continue;
+          controller.enqueue(value.subarray(off, off + take));
           served += take;
-          pendingPos += take;
-          if (pendingPos >= pending.length) pending = null;
+          partRemain -= take;
+          if (partRemain <= 0) {
+            try {
+              await reader.cancel();
+            } catch {}
+            reader = null;
+            partIndex++;
+          }
           return;
         }
-        controller.close();
       } catch (err) {
         console.warn("kv stream failed", String(err));
         controller.error(err);
       }
     },
   });
+
   return new Response(stream, { status, headers });
 }
-/**
- * 有 R2 就从 R2 流出去（出口免费、支持 Range 断点续传），
- * 没有就按 DL_MODE 走 Release（302 或代理），跟今天的行为一致。
- */
+
 async function serveItem(env, request, item, slug) {
   const key = item.r2;
   const filename = item.file || `${slug}.bin`;
