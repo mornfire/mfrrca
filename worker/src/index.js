@@ -1,4 +1,4 @@
-﻿/**
+/**
  * mfrrca-api —— mfrrca.com 的邮件能力与下载校验（Cloudflare Workers）
  *
  * 端点
@@ -389,8 +389,7 @@ async function proxyRelease(request, item, filename) {
 /**
  * 自己存的大文件：catalog 里写 storage:"kv" + parts:n + partSizes:[...]，
  * 分片以 file:<slug>:<i> 存在 FILES 命名空间（单个 value ≤ 25MiB）。
- * 这里按顺序接成一条连续响应，Content-Length 用 catalog 里的字节数。
- * 不支持 Range：断点续传会退化成整包重下。
+ * 按需拼接 + 支持 Range：断点续传、多线程下载、暂停后继续都能用。
  */
 async function serveKvFile(env, request, item, slug, filename) {
   if (!env.FILES) return bad("文件存储没有绑定", 500, "files_binding");
@@ -400,29 +399,87 @@ async function serveKvFile(env, request, item, slug, filename) {
   const total =
     sizes.length === parts ? sizes.reduce((a, b) => a + b, 0) : Number(item.bytes || 0);
 
+  const offsets = [];
+  let acc = 0;
+  for (let i = 0; i < parts; i++) {
+    offsets.push(acc);
+    acc += sizes[i] || 0;
+  }
+
   const headers = {
     "content-type": guessType(filename),
     "content-disposition": `attachment; filename="${filename.replace(/["\\]/g, "")}"`,
     "cache-control": "public, max-age=86400",
+    "accept-ranges": "bytes",
     "x-mfrrca-source": "kv-file",
     "x-content-type-options": "nosniff",
   };
-  if (total > 0) headers["content-length"] = String(total);
 
-  if (request.method === "HEAD") return new Response(null, { status: 200, headers });
+  let start = 0;
+  let end = Math.max(0, total - 1);
+  let status = 200;
+
+  const rangeHeader = request.headers.get("range");
+  const m = rangeHeader ? /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim()) : null;
+  if (m && total > 0) {
+    const a = m[1];
+    const b = m[2];
+    if (a === "" && b !== "") {
+      start = Math.max(0, total - Number(b));
+      end = total - 1;
+    } else {
+      start = Number(a);
+      end = b === "" ? total - 1 : Math.min(Number(b), total - 1);
+    }
+    if (start > end || start >= total) {
+      return new Response(null, {
+        status: 416,
+        headers: { "content-range": `bytes */${total}`, "x-mfrrca-source": "kv-file" },
+      });
+    }
+    status = 206;
+    headers["content-range"] = `bytes ${start}-${end}/${total}`;
+    headers["content-length"] = String(end - start + 1);
+  } else if (total > 0) {
+    headers["content-length"] = String(total);
+  }
+
+  if (request.method === "HEAD") return new Response(null, { status, headers });
+
+  // KV 的 range 选项在生产上不可靠（offset 会被忽略），所以整片读进来再切：
+  // 单片 ≤ 24MiB，Worker 内存放得下，逻辑也简单。
+  let partIndex = 0;
+  let pending = null;
+  let pendingPos = 0;
+  let served = 0;
+  const want = end - start + 1;
 
   const stream = new ReadableStream({
-    async start(controller) {
+    async pull(controller) {
       try {
-        for (let i = 0; i < parts; i++) {
-          const obj = await env.FILES.get(`file:${slug}:${i}`, "stream");
-          if (!obj) throw new Error(`missing part ${i}`);
-          const reader = obj.getReader();
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            controller.enqueue(value);
+        while (served < want) {
+          if (!pending) {
+            if (partIndex >= parts) break;
+            const buf = await env.FILES.get(`file:${slug}:${partIndex}`, "arrayBuffer");
+            if (!buf) throw new Error(`missing part ${partIndex}`);
+            const bytes = new Uint8Array(buf);
+            const partStart = offsets[partIndex];
+            const partEnd = partStart + bytes.length - 1;
+            const from = Math.max(start, partStart) - partStart;
+            const to = Math.min(end, partEnd) - partStart;
+            partIndex++;
+            if (to < from) continue;
+            pending = bytes.subarray(from, to + 1);
+            pendingPos = 0;
           }
+          const chunk = pending.subarray(pendingPos);
+          const take = Math.min(chunk.length, want - served);
+          if (take <= 0) break;
+          controller.enqueue(chunk.subarray(0, take));
+          served += take;
+          pendingPos += take;
+          if (pendingPos >= pending.length) pending = null;
+          return;
         }
         controller.close();
       } catch (err) {
@@ -431,10 +488,8 @@ async function serveKvFile(env, request, item, slug, filename) {
       }
     },
   });
-
-  return new Response(stream, { status: 200, headers });
+  return new Response(stream, { status, headers });
 }
-
 /**
  * 有 R2 就从 R2 流出去（出口免费、支持 Range 断点续传），
  * 没有就按 DL_MODE 走 Release（302 或代理），跟今天的行为一致。
