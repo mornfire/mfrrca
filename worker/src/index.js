@@ -386,12 +386,65 @@ async function proxyRelease(request, item, filename) {
 }
 
 /**
+ * 自己存的大文件：catalog 里写 storage:"kv" + parts:n + partSizes:[...]，
+ * 分片以 file:<slug>:<i> 存在 FILES 命名空间（单个 value ≤ 25MiB）。
+ * 这里按顺序接成一条连续响应，Content-Length 用 catalog 里的字节数。
+ * 不支持 Range：断点续传会退化成整包重下。
+ */
+async function serveKvFile(env, request, item, slug, filename) {
+  if (!env.FILES) return bad("文件存储没有绑定", 500, "files_binding");
+
+  const parts = Math.max(1, Number(item.parts || 1));
+  const sizes = Array.isArray(item.partSizes) ? item.partSizes.map(Number) : [];
+  const total =
+    sizes.length === parts ? sizes.reduce((a, b) => a + b, 0) : Number(item.bytes || 0);
+
+  const headers = {
+    "content-type": guessType(filename),
+    "content-disposition": `attachment; filename="${filename.replace(/["\\]/g, "")}"`,
+    "cache-control": "public, max-age=86400",
+    "x-mfrrca-source": "kv-file",
+    "x-content-type-options": "nosniff",
+  };
+  if (total > 0) headers["content-length"] = String(total);
+
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers });
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      try {
+        for (let i = 0; i < parts; i++) {
+          const obj = await env.FILES.get(`file:${slug}:${i}`, "stream");
+          if (!obj) throw new Error(`missing part ${i}`);
+          const reader = obj.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            controller.enqueue(value);
+          }
+        }
+        controller.close();
+      } catch (err) {
+        console.warn("kv stream failed", String(err));
+        controller.error(err);
+      }
+    },
+  });
+
+  return new Response(stream, { status: 200, headers });
+}
+
+/**
  * 有 R2 就从 R2 流出去（出口免费、支持 Range 断点续传），
  * 没有就按 DL_MODE 走 Release（302 或代理），跟今天的行为一致。
  */
 async function serveItem(env, request, item, slug) {
   const key = item.r2;
   const filename = item.file || `${slug}.bin`;
+
+  if (item.storage === "kv") {
+    return serveKvFile(env, request, item, slug, filename);
+  }
 
   if (key && env.BUCKET) {
     const range = request.headers.get("range");

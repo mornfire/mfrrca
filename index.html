@@ -41,8 +41,8 @@
       </div>
     </div>
     <div class="hero-facts">
-      <div class="fact"><div class="fact-num">4<small>个文件</small></div><p class="fact-label">收录 库、模组</p></div>
-      <div class="fact"><div class="fact-num">2<small>处</small></div><p class="fact-label">来源：GitHub、Modrinth</p></div>
+      <div class="fact"><div class="fact-num">6<small>个文件</small></div><p class="fact-label">收录 库、模组</p></div>
+      <div class="fact"><div class="fact-num">3<small>处</small></div><p class="fact-label">来源：GitHub、Modrinth、本站</p></div>
       <div class="fact"><div class="fact-num">0<small>元</small></div><p class="fact-label">没有付费项，也没有限速</p></div>
     </div>
   </section>
@@ -50,7 +50,7 @@
   <section class="section" id="download">
     <div class="wrap">
       <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">下载</h2></div>
-      <p class="sec-lead">现在装在这里的：SQDC Lib、Mornfrost Achievements。每条都对应一个真实发布页，没有占位版本。</p>
+      <p class="sec-lead">现在装在这里的：Ymondf、GMLD、SQDC Lib、Mornfrost Achievements。每条都对应一个真实发布页，没有占位版本。</p>
       <div class="catalog-layout">
         <div class="rail">
           <p class="rail-label">筛选</p>
@@ -58,12 +58,36 @@
             <label class="sr" for="q">搜索文件名或项目</label>
             <input id="q" type="search" inputmode="search" placeholder="搜索…" autocomplete="off">
           </div>
-          <div class="chips" role="group" aria-label="按类型筛选"><button class="chip" type="button" data-kind="all" aria-pressed="true">全部</button><button class="chip" type="button" data-kind="lib" aria-pressed="false">库 <span class="chip-n">2</span></button><button class="chip" type="button" data-kind="mod" aria-pressed="false">模组 <span class="chip-n">2</span></button></div>
-          <p class="rail-count" id="count" aria-live="polite">4 个文件</p>
+          <div class="chips" role="group" aria-label="按类型筛选"><button class="chip" type="button" data-kind="all" aria-pressed="true">全部</button><button class="chip" type="button" data-kind="lib" aria-pressed="false">库 <span class="chip-n">3</span></button><button class="chip" type="button" data-kind="mod" aria-pressed="false">模组 <span class="chip-n">3</span></button></div>
+          <p class="rail-count" id="count" aria-live="polite">6 个文件</p>
         </div>
         <div class="catalog-list" id="list">
-        <article class="dl-row" data-kind="lib" data-search="sqdc lib 库 · 视频模块 sqdclib-3.0.1-video.jar github 库" id="sqdclib-sqdclib-3-0-1-video">
+        <article class="dl-row" data-kind="mod" data-search="ymondf 月神 ymondf-0.4.1.jar 本站 模组" id="ymondf-ymondf-0-4-1">
           <div class="dl-num">01</div>
+          <div class="dl-main">
+            <h3 class="dl-title"><span class="proj">Ymondf</span><span class="name">月神</span><span class="ver">v0.4.1</span></h3>
+            <p class="dl-desc">叙事冒险模组，拿来试玩法和技术栈。0.4.1 是当前版本。</p>
+            <p class="dl-note"><code>ymondf-0.4.1.jar</code> NeoForge 21.1.x · 118 MB，直接从这里下，不经过第三方。</p>
+          </div>
+          <div class="dl-side">
+            <div class="dl-meta"><span class="src">本站</span><span>118 MB</span><span>2026-12-13</span></div>
+            <a class="dl-go" href="https://dl.mfrrca.com/ymondf-ymondf-0-4-1" rel="noopener" target="_blank" aria-label="下载 ymondf-0.4.1.jar">下载 <span class="arw">↓</span></a>
+          </div>
+        </article>
+        <article class="dl-row" data-kind="lib" data-search="gmld 叙事库 gmld-1.0.0.jar 本站 库" id="gmld-gmld-1-0-0">
+          <div class="dl-num">02</div>
+          <div class="dl-main">
+            <h3 class="dl-title"><span class="proj">GMLD</span><span class="name">叙事库</span><span class="ver">v1.0.0</span></h3>
+            <p class="dl-desc">叙事底座：持久化剧情状态、任务、对话与过场分层。</p>
+            <p class="dl-note"><code>gmld-1.0.0.jar</code> General Masterful Dialogue Library · NeoForge 21.1.x。</p>
+          </div>
+          <div class="dl-side">
+            <div class="dl-meta"><span class="src">本站</span><span>1.3 MB</span><span>2026-12-13</span></div>
+            <a class="dl-go" href="https://dl.mfrrca.com/gmld-gmld-1-0-0" rel="noopener" target="_blank" aria-label="下载 gmld-1.0.0.jar">下载 <span class="arw">↓</span></a>
+          </div>
+        </article>
+        <article class="dl-row" data-kind="lib" data-search="sqdc lib 库 · 视频模块 sqdclib-3.0.1-video.jar github 库" id="sqdclib-sqdclib-3-0-1-video">
+          <div class="dl-num">03</div>
           <div class="dl-main">
             <h3 class="dl-title"><span class="proj">SQDC Lib</span><span class="name">库 · 视频模块</span><span class="ver">v3.0.1</span></h3>
             <p class="dl-desc">上面那个库的视频模块，单独发一份；只有带视频的界面才需要。</p>
@@ -75,7 +99,7 @@
           </div>
         </article>
         <article class="dl-row" data-kind="lib" data-search="sqdc lib 库 sqdclib-3.0.1.jar github 库" id="sqdclib-sqdclib-3-0-1">
-          <div class="dl-num">02</div>
+          <div class="dl-num">04</div>
           <div class="dl-main">
             <h3 class="dl-title"><span class="proj">SQDC Lib</span><span class="name">库</span><span class="ver">v3.0.1</span></h3>
             <p class="dl-desc">各模组共用的底层库：注册表辅助、事件封装与数据工具。</p>
@@ -87,7 +111,7 @@
           </div>
         </article>
         <article class="dl-row" data-kind="mod" data-search="mornfrost achievements jar mornfrost_achievements-3.0.0.jar github 模组" id="mornfrost-achievements-mornfrost-achievements-3-0-0">
-          <div class="dl-num">03</div>
+          <div class="dl-num">05</div>
           <div class="dl-main">
             <h3 class="dl-title"><span class="proj">Mornfrost Achievements</span><span class="name">Jar</span><span class="ver">v3.0.0</span></h3>
             <p class="dl-desc">丢进 mods 目录就能用，进度与标题都写在里面。</p>
@@ -99,7 +123,7 @@
           </div>
         </article>
         <article class="dl-row" data-kind="mod" data-search="mornfrost achievements modrinth 页面  modrinth 模组" id="mornfrost-achievements">
-          <div class="dl-num">04</div>
+          <div class="dl-num">06</div>
           <div class="dl-main">
             <h3 class="dl-title"><span class="proj">Mornfrost Achievements</span><span class="name">Modrinth 页面</span></h3>
             <p class="dl-desc">三百多条成就，正经的和不正经的都有。</p>
@@ -123,7 +147,7 @@
         <div class="note">
           <p class="note-k">A</p>
           <h3>不存多余的东西</h3>
-          <p>文件放在原来的发布页上，本站不复制一份。热门版本以后会进对象存储加速，冷门的直接回源——省下来的空间和钱，比多一个镜像有意义。</p>
+          <p>收录的文件大多留在原来的发布页上，本站不复制一份。少数自家产物直接放在 mfrrca 的存储里，不走第三方；冷门版本一律回源——省下来的空间和钱，比多一个镜像有意义。</p>
         </div>
         <div class="note">
           <p class="note-k">B</p>
@@ -149,9 +173,9 @@
           <p>链接失效、版本对不上、或者你在别处看到了同名的包——发邮件到 <a href="mailto:mofi@mfrrca.com">mofi@mfrrca.com</a>，附上文件页地址就行。</p>
         </div>
         <dl class="facts-table">
-          <div><dt>最近刷新</dt><dd>2026-12-13T11:49:44Z</dd></div>
-          <div><dt>收录</dt><dd>4 个文件 / 2 个模组页</dd></div>
-          <div><dt>来源</dt><dd>GitHub、Modrinth</dd></div>
+          <div><dt>最近刷新</dt><dd>2026-12-13T12:07:32Z</dd></div>
+          <div><dt>收录</dt><dd>6 个文件 / 3 个模组页</dd></div>
+          <div><dt>来源</dt><dd>GitHub、Modrinth、本站</dd></div>
           <div><dt>类型</dt><dd>库、模组</dd></div>
           <div><dt>仓库</dt><dd><a href="https://github.com/mornfire/mfrrca">mornfire/mfrrca</a></dd></div>
         </dl>

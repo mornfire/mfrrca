@@ -28,6 +28,11 @@ DL_STREAM_MAX_MB = "20"
 binding = "CODES"
 id = "7d26ce773916433bb39cff79d5effd3a"
 
+# 大文件分片（每个 value ≤ 25MiB），Worker 按顺序拼成一条响应。
+[[kv_namespaces]]
+binding = "FILES"
+id = "22ac669dcea9489da28038aafd260841"
+
 # R2 桶绑定（现在没卡，先不用）。哪天建了桶、传了文件，再取消注释重新 deploy。
 # [[r2_buckets]]
 # binding = "BUCKET"
