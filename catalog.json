@@ -25,7 +25,7 @@
       "page": "https://github.com/mornfire/ymondf",
       "updated": "2026-12-13",
       "desc": "叙事冒险模组，拿来试玩法和技术栈。0.4.1 是当前版本。",
-      "note": "NeoForge 21.1.x · 118 MB，直接从这里下，不经过第三方。"
+      "note": "NeoForge 21.1.x，直接从这里下，不经过第三方。"
     },
     {
       "slug": "gmld-gmld-1-0-0",
@@ -47,7 +47,7 @@
       "page": "https://github.com/mornfire/ymondf",
       "updated": "2026-12-13",
       "desc": "叙事底座：持久化剧情状态、任务、对话与过场分层。",
-      "note": "General Masterful Dialogue Library · NeoForge 21.1.x。"
+      "note": "NeoForge 21.1.x · General Masterful Dialogue Library。"
     },
     {
       "slug": "sqdclib-sqdclib-3-0-1-video",
