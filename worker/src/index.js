@@ -1,4 +1,4 @@
-/**
+﻿/**
  * mfrrca-api —— mfrrca.com 的邮件能力与下载校验（Cloudflare Workers）
  *
  * 端点
@@ -187,7 +187,8 @@ async function catalog(env) {
   const data = await res.json();
   const map = new Map();
   for (const it of data.items || []) {
-    if (it && it.slug && it.url) map.set(it.slug, it);
+    // KV 自存的条目没有外部 url，也要进表。
+    if (it && it.slug && (it.url || it.storage === "kv")) map.set(it.slug, it);
   }
   catalogCache = { at: now, map };
   return map;
