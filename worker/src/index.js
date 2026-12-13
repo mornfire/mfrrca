@@ -241,6 +241,20 @@ async function handleCode(env, request) {
     );
   }
 
+  // 全局日额度：防止被别人拿去当垃圾邮件发射器，把 Resend 的 100 封/天烧光。
+  // 超了就整站停发（不给对方继续试的机会），而不是让一个坏人把额度用尽。
+  const day = new Date().toISOString().slice(0, 10);
+  const budgetKey = `rl:budget:${day}`;
+  const sentToday = Number((await env.CODES.get(budgetKey)) || 0);
+  const cap = Number(env.DAILY_SEND_CAP || 80);
+  if (sentToday >= cap) {
+    console.warn("daily cap reached", day, sentToday);
+    return json(
+      { ok: false, code: "budget_exhausted", message: "今日发信额度已用完，请明天再试" },
+      429
+    );
+  }
+
   const code = randomCode();
   const minutes = 10;
   const key = await codeKey(env, email, purpose);
@@ -253,6 +267,7 @@ async function handleCode(env, request) {
 
   const mail = codeMail({ code, minutes, purpose });
   await sendMail(env, { to: email, ...mail, replyTo: env.ADMIN_EMAIL });
+  await bump(env, budgetKey, 172800);
 
   return json({ ok: true, minutes, message: "验证码已发出" }, 202);
 }
